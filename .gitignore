@@ -1,0 +1,12 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+data/cache/
+*.parquet
+*.pkl
+.venv/
+.DS_Store
+reports/audit/
+reports/i2i_samples.md
+reports/error_analysis/i2i_worst.csv

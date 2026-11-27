@@ -1,0 +1,30 @@
+name: notebooks
+on:
+  push:
+    paths: ["notebooks/**", "src/**", "config.yaml", ".github/workflows/notebooks.yml"]   # faqat shular o'zgarganda
+  pull_request:
+    paths: ["notebooks/**", "src/**", "config.yaml", ".github/workflows/notebooks.yml"]
+  workflow_dispatch:                                    # Actions'da qo'lda ishga tushirish tugmasi
+jobs:
+  execute:
+    runs-on: ubuntu-latest
+    env:
+      T7_SOURCE: synthetic          # notebook'lar sintetik ma'lumot oladi, baza kerak emas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Notebooklarni bajarish
+        run: |
+          mkdir -p executed
+          for nb in notebooks/*.ipynb; do
+            jupyter nbconvert --to notebook --execute "$nb" --output-dir executed \
+              --ExecutePreprocessor.timeout=600
+          done
+      - uses: actions/upload-artifact@v4   # bajarilgan notebook'lar (grafiklar bilan)
+        with:
+          name: executed-notebooks
+          path: executed/

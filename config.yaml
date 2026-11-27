@@ -1,0 +1,74 @@
+team_name: "team4"             # run name prefix written with each submission
+model_version: v7              # run 43, round 2: score 0.1241 (excellent)
+k: 10                          # list length; eval.settings overrides it if it has a k / top_k key
+test_days: 14                  # each round is scored on the 14 days after as_of
+
+# event_type -> weight in the USER PROFILE (not the metric). The metric uses TZ gains 1/2/3/4,
+# but equal weights describe user taste better (run 43: u2i 0.082 -> 0.093). Unknown types get 1.
+event_weights: {view: 1, wishlist: 1, favorite: 1, add_to_cart: 1, cart: 1, purchase: 1, order: 1}
+
+text:
+  title_repeat: 2              # title is repeated to give it more weight
+  word_weighting: tfidf        # tfidf | bm25
+  bm25_k1: 1.2
+  bm25_b: 0.75
+  word: {min_df: 2, max_df: 0.5, ngram_range: [1, 2], sublinear_tf: true, max_features: 100000}
+  char: {min_df: 2, ngram_range: [3, 5], sublinear_tf: true, max_features: 150000}
+  w_word: 0.5
+  w_char: 0.5
+
+struct:                        # one-hot blocks: equal value -> similarity
+  price_buckets: 5             # price quantiles inside each category
+  weights: {category: 1.0, brand: 0.7, color: 0.3, gender: 0.4, material: 0.3, price: 0.4}
+
+item_vector:                   # cos(item) = w_text*cos_text + w_struct*cos_struct (+ w_emb*cos_emb)
+  w_text: 0.4
+  w_struct: 0.6
+  w_emb: 0.0                   # bonus: pip install sentence-transformers, then e.g. 0.3
+  emb_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+
+i2i:
+  w_content: 1.0
+  w_coview: 4.0                # hybrid with co-view from train sessions (real: 0.5 -> 0.137, 2 -> 0.168, 4 -> 0.172)
+  w_pop: 1.2                   # popularity mixed into similar items (real: 0 -> 0.172, 0.3 -> 0.186, 0.6 -> 0.193, 1.2 -> 0.194)
+  w_pop_new: 1.0               # extra popularity for new targets (no co-view history)
+  coview_days: 120
+  coview_alpha: 0.7            # run 46 (was 0.5); 0.5 = cosine; >0.5 favours popular candidates, <0.5 punishes them
+  coview_half_life: null       # days; recent sessions count more (null = all equal)
+  w_coview_2hop: 2.0           # run 46 (was 0); co-view borrowed from the nearest content neighbours (for new targets)
+  n_neighbors: 10
+  coview_2hop_new_only: true   # false = also for old targets
+  w_same_cat: 0.3              # run 46 (was 0); bonus for the same category
+  w_price: 0.3                 # run 46 (was 0); bonus for a similar price (log scale)
+  price_scale: 0.5
+
+u2i:
+  half_life_days: 365          # time decay of user events (real: 7 -> 0.063, 30 -> 0.077, 90 -> 0.082, 365 -> 0.082)
+  w_content: 1.0
+  w_pop: 0.3                   # global recent popularity
+  w_demo_pop: 0.1              # popularity inside a user segment
+  w_catpop: 0.0                # popularity inside the user's own categories (share of history)
+  w_coview: 0.0                # hybrid: items co-viewed with the user's items (real: 1 -> 0.070, 0.5 -> 0.075, 0.25 -> 0.077; off in run 43)
+  coview_days: 120
+  demo_columns: [gender]       # raw.users columns that define the segment (gender, region)
+  pop_days: 30
+  new_item_pop_factor: 0.5     # new items get category-mean popularity * factor
+  new_items_quota: 1           # guaranteed new items in every list (0 = off)
+  w_recent: 0.0                # short-term intent: profile of the user's last session(s), added to the long profile
+  recent_sessions: 1
+  cold_threshold: 3            # users with <= this many events count as cold
+  w_cold_coview: 0.0           # (cold only) items co-viewed with their few items
+  w_cold_pop: 0.0              # (cold only) extra global popularity
+  w_cold_trend: 0.0            # (cold only) popularity of the last trend_days days
+  trend_days: 7
+  w_cold_catpop: 0.0           # (cold only) popular items in the categories they touched
+  exclude_seen: true           # false = already seen items may be recommended again
+  w_seen: 0.0                  # (exclude_seen=false) repeat bonus for seen items, recency-weighted
+  max_seen: null               # (exclude_seen=false) at most this many seen items per list (null = no limit)
+
+offline:                       # train = events before as_of - test_days, test = the last test_days
+  n_users: 6000
+  n_i2i_targets: 1500
+  hide_items_frac: 0.0         # cold-start test: hide history of this share of items
+  seed: 42
+  truth_include_seen: false    # true = offline truth also counts returns to seen items (only to tune w_seen/max_seen)

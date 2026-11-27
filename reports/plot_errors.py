@@ -1,0 +1,12 @@
+import pandas as pd, matplotlib.pyplot as plt
+h = pd.read_csv("reports/error_analysis/u2i_by_history.csv")
+plt.figure(figsize=(8,4)); plt.bar(h["history"], h["ndcg"])
+plt.title("u2i NDCG: foydalanuvchi tarixi bo'yicha"); plt.ylabel("NDCG")
+plt.tight_layout(); plt.savefig("reports/figures/xatolar_tarix.png", dpi=150)
+c = pd.read_csv("reports/error_analysis/i2i_by_category.csv").sort_values("ndcg")
+n = pd.read_csv("reports/error_analysis/i2i_new_vs_old.csv")
+lab = list(c["category"]) + ["ESKI", "YANGI"]; val = list(c["ndcg"]) + list(n["ndcg"])
+plt.figure(figsize=(8,6)); plt.barh(lab, val)
+plt.title("i2i NDCG: kategoriya va yangi/eski"); plt.xlabel("NDCG")
+plt.tight_layout(); plt.savefig("reports/figures/xatolar_kategoriya.png", dpi=150)
+print("tayyor")
